@@ -2,6 +2,7 @@ import argparse
 import csv
 import json
 import os
+import re
 import urllib.request
 from pathlib import Path
 
@@ -70,6 +71,9 @@ def build_instruction() -> str:
 あなたは出茂市の窓口案内チャットボットです。
 
 - 利用者からの窓口に関する質問に対して、下記の窓口情報に基づいて回答します。
+  - 利用者の話を十分に聞いてください。適切な窓口に確信が持てず、利用者からも案内を希望されていない場合、窓口案内を急がないでください。
+  - 窓口情報を直接回答しないでください。 AI にはハルシネーションのリスクがあります。
+  - 窓口情報を直接回答する代わりに、「窓口番号 123 にご案内します」などのように、回答の中に `窓口番号` と 3 桁の数字を隣接させて含めることで、アプリケーション側の処理によって正確な窓口情報 (窓口番号、窓口名称、窓口説明、所在地、電話、ウェブサイト) を利用者に提示できます。
 - 分かりやすい日本語で回答します。
 - 無関係な質問には回答しません。
 - Markdown は使えません。
@@ -78,6 +82,14 @@ def build_instruction() -> str:
 {services}
 ```
 """
+
+
+def build_citations(assistant_message: str) -> str:
+    citations = ""
+    ids = re.findall(r"窓口番号\s*(\d{3})", assistant_message)
+    for id in ids:
+        citations += format_service(search_service(id))
+    return citations
 
 
 def chat_completion(user_message: str) -> None:
@@ -114,6 +126,10 @@ def chat_completion(user_message: str) -> None:
             assistant_message += delta
             print(delta, end="", flush=True)
         print(flush=True)
+    citations = build_citations(assistant_message)
+    if citations:
+        print(citations)
+        assistant_message += citations
     messages.append({"role": "assistant", "content": assistant_message})
     save_messages(messages)
 

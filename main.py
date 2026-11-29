@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import urllib.request
+from pathlib import Path
 
 OPENAI_URL = os.environ["OPENAI_URL"]
 OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
@@ -10,16 +11,32 @@ INSTRUCTION = """
 Assistant is a large language model trained by OpenAI.
 """
 
+MESSAGES_PATH = "messages.json"
+
+
+def load_messages(default: list[object]) -> list[object]:
+    path = Path(MESSAGES_PATH)
+    if path.exists():
+        with path.open(encoding="utf-8") as f:
+            return json.load(f)
+    else:
+        return default
+
+
+def save_messages(messages):
+    path = Path(MESSAGES_PATH)
+    with path.open(mode="w", encoding="utf-8") as f:
+        return json.dump(messages, f, ensure_ascii=False, indent=2)
+
 
 def chat_completion(user_message: str) -> str:
+    messages = load_messages([{"role": "system", "content": INSTRUCTION}])
+    messages.append({"role": "user", "content": user_message})
     req = urllib.request.Request(
         url=OPENAI_URL,
         data=json.dumps(
             {
-                "messages": [
-                    {"role": "system", "content": INSTRUCTION},
-                    {"role": "user", "content": user_message},
-                ],
+                "messages": messages,
             }
         ).encode("utf-8"),
         headers={
@@ -30,8 +47,10 @@ def chat_completion(user_message: str) -> str:
     )
     with urllib.request.urlopen(req) as res:
         body = res.read().decode("utf-8")
-        assistant_message = json.loads(body)["choices"][0]["message"]["content"]
-        return assistant_message
+        assistant_message = json.loads(body)["choices"][0]["message"]
+        messages.append(assistant_message)
+        save_messages(messages)
+        return assistant_message["content"]
 
 
 def build_parser() -> argparse.ArgumentParser:

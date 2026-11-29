@@ -1,4 +1,5 @@
 import argparse
+import csv
 import json
 import os
 import urllib.request
@@ -30,6 +31,37 @@ def load_services() -> str:
     path = Path(SERVICES_PATH)
     with path.open(encoding="utf-8") as f:
         return f.read()
+
+
+def search_service(id: str) -> dict:
+    path = Path(SERVICES_PATH)
+    with path.open(encoding="utf-8") as f:
+        reader = csv.reader(f)
+        header_row = None
+        id_column_index = None
+        for row in reader:
+            if not header_row:
+                header_row = row
+                id_column_index = header_row.index("id")
+                continue
+            if row[id_column_index] != id:
+                continue
+            data = {}
+            for i, _ in enumerate(header_row):
+                data[header_row[i]] = row[i]
+            return data
+    raise LookupError(f"{id}: Service not found")
+
+
+def format_service(service: dict):
+    return f"""
+窓口番号: {service["id"]}
+窓口名称: {service["name"]}
+窓口説明: {service["description"]}
+所在地: {service["location"]}
+電話: {service["phone"]}
+ウェブサイト: {service["website"]}
+"""
 
 
 def build_instruction() -> str:
@@ -96,6 +128,13 @@ def build_parser() -> argparse.ArgumentParser:
     chat_parser = commands.add_parser("chat")
     chat_parser.add_argument("message")
     chat_parser.set_defaults(func=chat)
+
+    def search(args):
+        print(format_service(search_service(args.id)))
+
+    search_parser = commands.add_parser("search")
+    search_parser.add_argument("id")
+    search_parser.set_defaults(func=search)
 
     return parser
 

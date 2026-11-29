@@ -61,6 +61,22 @@ $ uv run main.py chat 'さっきの窓口をもう一度教えてください。
 
 前回の会話で作成された `messages.json` を削除してください。
 
+### 窓口情報を検索する
+
+`search` サブコマンドに窓口番号を指定します。
+
+```console
+$ uv run main.py search 123
+
+窓口番号: 123
+窓口名称: 児童扶養手当
+窓口説明: ひとり親家庭などのお子さんを養育している方に、所得に応じて支給します。
+所在地: 中央区本町1-1-1 市役所本庁舎2階
+電話: 000-154-1022
+ウェブサイト: https://www.city.demoshi.example.com/kosodate/teate/s02.html
+
+```
+
 ## 参考資料
 
 - [Work with chat completion models - Microsoft Foundry | Microsoft Learn](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/chatgpt)

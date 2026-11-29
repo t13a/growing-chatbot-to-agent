@@ -29,7 +29,7 @@ def save_messages(messages):
         return json.dump(messages, f, ensure_ascii=False, indent=2)
 
 
-def chat_completion(user_message: str) -> str:
+def chat_completion(user_message: str) -> None:
     messages = load_messages([{"role": "system", "content": INSTRUCTION}])
     messages.append({"role": "user", "content": user_message})
     req = urllib.request.Request(
@@ -37,6 +37,7 @@ def chat_completion(user_message: str) -> str:
         data=json.dumps(
             {
                 "messages": messages,
+                "stream": True,
             }
         ).encode("utf-8"),
         headers={
@@ -45,12 +46,25 @@ def chat_completion(user_message: str) -> str:
         },
         method="POST",
     )
+    assistant_message = ""
     with urllib.request.urlopen(req) as res:
-        body = res.read().decode("utf-8")
-        assistant_message = json.loads(body)["choices"][0]["message"]
-        messages.append(assistant_message)
-        save_messages(messages)
-        return assistant_message["content"]
+        for line in res:
+            decoded_line = line.decode("utf-8").strip()
+            if not decoded_line or not decoded_line.startswith("data: "):
+                continue
+            data = decoded_line.removeprefix("data: ")
+            if data == "[DONE]":
+                break
+            chunk = json.loads(data)
+            try:
+                delta = chunk["choices"][0]["delta"]["content"]
+            except (KeyError, IndexError, TypeError):
+                continue
+            assistant_message += delta
+            print(delta, end="", flush=True)
+        print(flush=True)
+    messages.append({"role": "assistant", "content": assistant_message})
+    save_messages(messages)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -58,7 +72,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(title="commands")
 
     def chat(args):
-        print(chat_completion(args.message))
+        chat_completion(args.message)
 
     chat_parser = commands.add_parser("chat")
     chat_parser.add_argument("message")

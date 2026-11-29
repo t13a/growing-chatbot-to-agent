@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import urllib.request
@@ -33,8 +34,23 @@ def chat_completion(user_message: str) -> str:
         return assistant_message
 
 
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(title="commands")
+
+    def chat(args):
+        print(chat_completion(args.message))
+
+    chat_parser = commands.add_parser("chat")
+    chat_parser.add_argument("message")
+    chat_parser.set_defaults(func=chat)
+
+    return parser
+
+
 def main():
-    print(chat_completion("Hello from growing-chatbot-to-agent!"))
+    args = build_parser().parse_args()
+    args.func(args)
 
 
 if __name__ == "__main__":

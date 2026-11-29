@@ -17,13 +17,13 @@ Python を用いて CLI 形式の簡易的なチャットボットを構築し�
 ```console
 $ export OPENAI_URL='https://<YOUR_RESOURCE_NAME>.openai.azure.com/openai/deployments/<YOUR_DEPLOYMENT_NAME>/chat/completions?api-version=2024-06-01'
 $ export OPENAI_API_KEY='<YOUR_API_KEY>'
-$ uv run main.py
+$ uv run main.py chat 'こんにちは'
 ```
 
-固定メッセージに対するモデルからの応答が出力されます。
+任意のメッセージに対するモデルからの応答が出力されます。
 
 ```
-Hello! 👋 What would you like to build or explore with your chatbot-to-agent project?
+こんにちは！今日はどんなことをお手伝いしましょうか？
 ```
 
 ## 参考資料

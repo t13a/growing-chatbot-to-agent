@@ -7,11 +7,8 @@ from pathlib import Path
 OPENAI_URL = os.environ["OPENAI_URL"]
 OPENAI_API_KEY = os.environ["OPENAI_API_KEY"]
 
-INSTRUCTION = """
-Assistant is a large language model trained by OpenAI.
-"""
-
 MESSAGES_PATH = "messages.json"
+SERVICES_PATH = "services.csv"
 
 
 def load_messages(default: list[object]) -> list[object]:
@@ -29,8 +26,30 @@ def save_messages(messages):
         return json.dump(messages, f, ensure_ascii=False, indent=2)
 
 
+def load_services() -> str:
+    path = Path(SERVICES_PATH)
+    with path.open(encoding="utf-8") as f:
+        return f.read()
+
+
+def build_instruction() -> str:
+    services = load_services()
+    return f"""
+あなたは出茂市の窓口案内チャットボットです。
+
+- 利用者からの窓口に関する質問に対して、下記の窓口情報に基づいて回答します。
+- 分かりやすい日本語で回答します。
+- 無関係な質問には回答しません。
+- Markdown は使えません。
+
+```csv
+{services}
+```
+"""
+
+
 def chat_completion(user_message: str) -> None:
-    messages = load_messages([{"role": "system", "content": INSTRUCTION}])
+    messages = load_messages([{"role": "system", "content": build_instruction()}])
     messages.append({"role": "user", "content": user_message})
     req = urllib.request.Request(
         url=OPENAI_URL,

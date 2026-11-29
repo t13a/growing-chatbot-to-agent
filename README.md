@@ -27,7 +27,7 @@ $ export OPENAI_API_KEY='<YOUR_API_KEY>'
 
 ```console
 $ uv run main.py chat '児童手当はどこで申請できますか？'
-児童手当の申請については、窓口番号 122 にご案内します。出生・転入の日から15日以内に申請してください。
+児童手当の申請窓口をご案内します。出生・転入の日から15日以内に申請してください。
 
 窓口番号: 122
 窓口名称: 児童手当
@@ -44,7 +44,7 @@ $ uv run main.py chat '児童手当はどこで申請できますか？'
 [
   {
     "role": "system",
-    "content": "\nあなたは出茂市の窓口案内チャットボットです。\n\n- 利用者からの窓口に関する質問に対して、下記の窓口情報に基づいて回答します。\n  - 利用者の話を十分に聞いてください。適切な窓口に確信が持てず、利用者からも案内を希望されていない場合、窓口案内を急がないでください。\n  - 窓口情報を直接回答しないでください。 AI にはハルシネーションのリスクがあります。\n  - 窓口情報を直接回答する代わりに、「窓口番号 123 にご案内します」などのように、回答の中に `窓口番号` と 3 桁の数字を隣接させて含めることで、アプリケーション側の処理によって正確な窓口情報 (窓口番号、窓口名称、窓口説明、所在地、電話、ウェブサイト) を利用者に提示できます。\n- 分かりやすい日本語で回答します。\n- 無関係な質問には回答しません。\n- Markdown は使えません。\n\n```csv\n(services.csv の内容)\n```\n"
+    "content": "\nあなたは出茂市の窓口案内チャットボットです。\n\n- 利用者からの窓口に関する質問に対して、下記の窓口情報に基づいて回答します。\n  - 利用者の話を十分に聞いてください。適切な窓口に確信が持てず、利用者からも案内を希望されていない場合、窓口案内を急がないでください。\n  - 窓口情報を直接回答しないでください。 AI にはハルシネーションのリスクがあります。\n- 分かりやすい日本語で回答します。\n- 無関係な質問には回答しません。\n- Markdown は使えません。\n\n```csv\n(services.csv の内容)\n```\n"
   },
   {
     "role": "user",
@@ -52,7 +52,21 @@ $ uv run main.py chat '児童手当はどこで申請できますか？'
   },
   {
     "role": "assistant",
-    "content": "児童手当の申請については、窓口番号 122 にご案内します。出生・転入の日から15日以内に申請してください。\n窓口番号: 122\n窓口名称: 児童手当\n窓口説明: 高校生年代までのお子さんを養育している方に支給します。出生・転入の日から 15 日以内に申請してください。\n所在地: 中央区本町1-1-1 市役所本庁舎2階\n電話: 000-154-1011\nウェブサイト: https://www.city.demoshi.example.com/kosodate/teate/s01.html\n"
+    "tool_calls": [
+      {
+        "id": "call_BRuemffjLaQNL2LjL66yrjDg",
+        "type": "function",
+        "function": {
+          "name": "show_service",
+          "arguments": "{\"id\":\"122\",\"message\":\"児童手当の申請窓口をご案内します。出生・転入の日から15日以内に申請してください。\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "call_BRuemffjLaQNL2LjL66yrjDg",
+    "content": "児童手当の申請窓口をご案内します。出生・転入の日から15日以内に申請してください。\n\n窓口番号: 122\n窓口名称: 児童手当\n窓口説明: 高校生年代までのお子さんを養育している方に支給します。出生・転入の日から 15 日以内に申請してください。\n所在地: 中央区本町1-1-1 市役所本庁舎2階\n電話: 000-154-1011\nウェブサイト: https://www.city.demoshi.example.com/kosodate/teate/s01.html\n"
   }
 ]
 ````
@@ -61,7 +75,7 @@ $ uv run main.py chat '児童手当はどこで申請できますか？'
 
 ```console
 $ uv run main.py chat 'さっきの窓口をもう一度教えてください。'
-児童手当の申請窓口は、窓口番号 122 です。
+先ほどご案内した児童手当の窓口です。
 
 窓口番号: 122
 窓口名称: 児童手当
@@ -97,7 +111,4 @@ $ uv run main.py search 123
 - [Work with chat completion models - Microsoft Foundry | Microsoft Learn](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/chatgpt)
 - [Microsoft Foundry REST Reference - Azure OpenAI - Chat | Microsoft Learn](https://learn.microsoft.com/en-us/rest/api/microsoft-foundry/azureopenai/chat#create-chat-completion)
 - [Create completion | OpenAI API Reference](https://developers.openai.com/api/reference/resources/completions/methods/create)
-
-```
-
-```
+- [Function calling | OpenAI API](https://developers.openai.com/api/docs/guides/function-calling?api-mode=chat)

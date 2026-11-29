@@ -2,7 +2,6 @@ import argparse
 import csv
 import json
 import os
-import re
 import urllib.request
 from pathlib import Path
 
@@ -73,7 +72,6 @@ def build_instruction() -> str:
 - 利用者からの窓口に関する質問に対して、下記の窓口情報に基づいて回答します。
   - 利用者の話を十分に聞いてください。適切な窓口に確信が持てず、利用者からも案内を希望されていない場合、窓口案内を急がないでください。
   - 窓口情報を直接回答しないでください。 AI にはハルシネーションのリスクがあります。
-  - 窓口情報を直接回答する代わりに、「窓口番号 123 にご案内します」などのように、回答の中に `窓口番号` と 3 桁の数字を隣接させて含めることで、アプリケーション側の処理によって正確な窓口情報 (窓口番号、窓口名称、窓口説明、所在地、電話、ウェブサイト) を利用者に提示できます。
 - 分かりやすい日本語で回答します。
 - 無関係な質問には回答しません。
 - Markdown は使えません。
@@ -84,12 +82,37 @@ def build_instruction() -> str:
 """
 
 
-def build_citations(assistant_message: str) -> str:
-    citations = ""
-    ids = re.findall(r"窓口番号\s*(\d{3})", assistant_message)
-    for id in ids:
-        citations += format_service(search_service(id))
-    return citations
+def build_tools() -> list[dict]:
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": "show_service",
+                "description": "正確な窓口情報 (窓口番号、窓口名称、窓口説明、所在地、電話、ウェブサイト) を利用者に表示します。案内すべき窓口が確定した時、窓口番号と利用者へのメッセージを指定して、このツールで応答します。窓口番号が確定していない時にこのツールを使用しないでください。",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "id": {
+                            "type": "string",
+                            "description": "窓口番号",
+                        },
+                        "message": {
+                            "type": "string",
+                            "description": "チャットボットから利用者へのメッセージ",
+                        },
+                    },
+                    "required": ["id", "message"],
+                },
+            },
+        }
+    ]
+
+
+def build_tool_content(tool_call: dict) -> str:
+    arguments = json.loads(tool_call["function"]["arguments"])
+    message = arguments["message"]
+    service = format_service(search_service(arguments["id"]))
+    return f"{message}\n{service}"
 
 
 def chat_completion(user_message: str) -> None:
@@ -101,6 +124,8 @@ def chat_completion(user_message: str) -> None:
             {
                 "messages": messages,
                 "stream": True,
+                "reasoning_effort": "none",  # GPT-5.6 以降で Chat Completions API を使ってツールを呼び出す際に必須。
+                "tools": build_tools(),
             }
         ).encode("utf-8"),
         headers={
@@ -110,6 +135,7 @@ def chat_completion(user_message: str) -> None:
         method="POST",
     )
     assistant_message = ""
+    tool_calls_by_index = {}
     with urllib.request.urlopen(req) as res:
         for line in res:
             decoded_line = line.decode("utf-8").strip()
@@ -120,17 +146,43 @@ def chat_completion(user_message: str) -> None:
                 break
             chunk = json.loads(data)
             try:
-                delta = chunk["choices"][0]["delta"]["content"]
+                delta = chunk["choices"][0]["delta"]
             except (KeyError, IndexError, TypeError):
                 continue
-            assistant_message += delta
-            print(delta, end="", flush=True)
+            if content := delta.get("content"):
+                assistant_message += content
+                print(content, end="", flush=True)
+            for tool_call in delta.get("tool_calls") or []:
+                if tool_call["index"] not in tool_calls_by_index:
+                    tool_calls_by_index[tool_call["index"]] = {
+                        "id": tool_call["id"],
+                        "type": tool_call["type"],
+                        "function": tool_call["function"],
+                    }
+                else:
+                    tool_calls_by_index[tool_call["index"]]["function"][
+                        "arguments"
+                    ] += tool_call["function"]["arguments"]
+    if assistant_message:
         print(flush=True)
-    citations = build_citations(assistant_message)
-    if citations:
-        print(citations)
-        assistant_message += citations
-    messages.append({"role": "assistant", "content": assistant_message})
+    tool_calls = list(tool_calls_by_index.values())
+    messages.append(
+        {
+            "role": "assistant",
+            "content": assistant_message or None,
+            "tool_calls": tool_calls or None,
+        }
+    )
+    for tool_call in tool_calls:
+        tool_content = build_tool_content(tool_call)
+        print(tool_content, flush=True)
+        messages.append(
+            {
+                "role": "tool",
+                "tool_call_id": tool_call["id"],
+                "content": tool_content,
+            }
+        )
     save_messages(messages)
 
 
